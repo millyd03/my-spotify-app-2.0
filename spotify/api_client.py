@@ -3,6 +3,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from typing import List, Dict, Any, Optional
 import httpx
 from spotify.auth import get_user_token
+from cachetools import TTLCache
+from asyncache import cached
+
+# Cache for followed artists, expires after 1 day
+followed_artists_cache = TTLCache(maxsize=100, ttl=86400)
+
+# Cache for artist top tracks, expires after 1 week
+artist_top_tracks_cache = TTLCache(maxsize=1000, ttl=604800)
 
 
 class SpotifyAPIClient:
@@ -52,6 +60,7 @@ class SpotifyAPIClient:
             data = response.json()
             return data.get("items", [])
     
+    @cached(followed_artists_cache)
     async def get_followed_artists(self, limit: Optional[int] = None) -> List[Dict[str, Any]]:
         """Get user's followed artists. If limit is None, fetch all."""
         async with httpx.AsyncClient() as client:
@@ -85,6 +94,7 @@ class SpotifyAPIClient:
                 artists = artists[:limit]
             return artists
     
+    @cached(artist_top_tracks_cache)
     async def get_artist_top_tracks(self, artist_id: str, country: str = "US") -> List[Dict[str, Any]]:
         """Get artist's top tracks."""
         async with httpx.AsyncClient() as client:
@@ -316,7 +326,7 @@ class SpotifyAPIClient:
         async with httpx.AsyncClient() as client:
             headers = await self._get_headers()
             response = await client.delete(
-                f"{self.BASE_URL}/playlists/{playlist_id}",
+                f"{self.BASE_URL}/playlists/{playlist_id}/followers",
                 headers=headers
             )
             response.raise_for_status()

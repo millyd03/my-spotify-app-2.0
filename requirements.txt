@@ -11,3 +11,5 @@ python-multipart
 pytest
 pytest-asyncio
 httpx
+cachetools
+asyncache
