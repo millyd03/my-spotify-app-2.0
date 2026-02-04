@@ -257,14 +257,16 @@ async def generate_playlist(
         pass
 
     # At this point `playlist_name` is finalized for both daily-drive and
-    # non-daily-drive cases. Remove any existing playlist with the same name
+    # non-daily-drive cases. Remove any existing playlists with the same name
     # before creating the new one.
     try:
-        existing = await spotify_client.find_user_playlist_by_name(playlist_name)
-    except Exception:
-        existing = None
+        all_playlists = await spotify_client.get_user_playlists()
+        existing_playlists = [p for p in all_playlists if p.get('name') == playlist_name]
+    except Exception as e:
+        print(f"Warning: Failed to fetch playlists to check for duplicates: {e}")
+        existing_playlists = []
 
-    if existing:
+    for existing in existing_playlists:
         try:
             await spotify_client.delete_playlist(existing['id'])
             print(f"Deleted existing playlist: {existing['id']}")
@@ -275,6 +277,8 @@ async def generate_playlist(
             await db.execute(delete(Playlist).where(Playlist.spotify_playlist_id == existing['id']))
         except Exception as e:
             print(f"Warning: Failed to delete playlist from database {existing.get('id')}: {e}")
+    
+    if existing_playlists:
         await db.commit()
     
     # Create playlist on Spotify
